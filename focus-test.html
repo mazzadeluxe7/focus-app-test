@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chromebook 蓋閉じ・別タブ検知テスト</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: #475569;
+    --border: #cbd5e1;
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --danger: #dc2626;
+    --success: #059669;
+    --warn: #d97706;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 16px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  }
+  h1 {
+    margin: 0 0 6px;
+    font-size: 20px;
+  }
+  h2 {
+    margin: 0 0 10px;
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .subtitle {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .guide {
+    margin: 8px 0 0;
+    padding-left: 18px;
+    font-size: 13px;
+    color: #1e293b;
+  }
+  .guide li { margin: 4px 0; }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  button {
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 9px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity 0.15s, background 0.15s;
+  }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-success { background: var(--success); color: #fff; }
+  .btn-secondary { background: #e2e8f0; color: #0f172a; border-color: #cbd5e1; }
+  .btn-warn { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+  select, input[type="text"] {
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+    background: #fff;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+  }
+  .stat {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .stat .label {
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  .stat .val {
+    font-size: 18px;
+    font-weight: 800;
+    margin-top: 2px;
+    font-family: var(--mono);
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .b-run { background: #dcfce7; color: #166534; }
+  .b-stop { background: #e2e8f0; color: #334155; }
+  .b-ok { background: #dbeafe; color: #1e40af; }
+  .b-warn { background: #fef3c7; color: #92400e; }
+  .b-bad { background: #fee2e2; color: #991b1b; }
+  .table-wrap {
+    overflow-x: auto;
+    max-height: 240px;
+    overflow-y: auto;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  th, td {
+    padding: 7px 8px;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: left;
+    white-space: nowrap;
+  }
+  th {
+    background: #f8fafc;
+    position: sticky;
+    top: 0;
+    font-weight: 700;
+    color: #334155;
+  }
+  .log-box {
+    background: #0f172a;
+    color: #e2e8f0;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.5;
+    padding: 12px;
+    border-radius: 8px;
+    max-height: 300px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .highlight-row { background: #eff6ff; font-weight: 700; }
+  .copy-msg {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--success);
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="card">
+    <div class="row" style="justify-content: space-between;">
+      <div>
+        <h1>🧪 Chromebook 蓋閉じ・別タブ検知テスト</h1>
+        <p class="subtitle">外部ライブラリ不使用（オフラインでも動作）。ログはブラウザ内に自動保存されます。</p>
+      </div>
+      <span id="run-badge" class="badge b-stop">停止中</span>
+    </div>
+    <ol class="guide">
+      <li>下の「テスト種別」を選び、<b>「テスト開始」</b>を押します。</li>
+      <li><b>パターンA（蓋閉じ）：</b> 開始後にChromebookの蓋を閉じて <b>2分</b> 待ち、開けてロック解除します。</li>
+      <li><b>パターンB（別タブ）：</b> 開始後に蓋を開けたまま、別タブ（新規タブ等）を <b>2分</b> 開いてからこのタブに戻ります。</li>
+      <li>余裕があれば、別タブ <b>6分</b> や蓋閉じ <b>6分</b> も試すとChromeの省電力挙動まで正確に確認できます。</li>
+      <li>終わったら <b>「テスト停止」→「結果をコピー」</b> を押し、そのままチャットに貼り付けてください。</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>コントロール</h2>
+    <div class="row" style="margin-bottom: 10px;">
+      <label for="test-label" style="font-size:13px; font-weight:700;">テスト種別:</label>
+      <select id="test-label">
+        <option value="蓋閉じ(約2分)">蓋閉じ（約2分）</option>
+        <option value="別タブ(約2分)">別タブ（約2分）</option>
+        <option value="蓋閉じ(約6分)">蓋閉じ（約6分）</option>
+        <option value="別タブ(約6分)">別タブ（約6分）</option>
+        <option value="別ウィンドウ/アプリ">別ウィンドウ／別アプリ</option>
+        <option value="画面ON放置(デスクモード)">画面ON放置（デスクモード）</option>
+        <option value="その他">その他</option>
+      </select>
+      <button id="btn-start" class="btn-primary">▶ テスト開始</button>
+      <button id="btn-stop" class="btn-danger" disabled>■ テスト停止</button>
+      <button id="btn-fs" class="btn-warn">⛶ 全画面テスト</button>
+      <button id="btn-wl" class="btn-secondary">☀ WakeLock: OFF</button>
+    </div>
+    <div class="row">
+      <input id="note-input" type="text" placeholder="メモ（例: Wi-Fi切れた、2分で開けた等）" style="flex:1; min-width:180px;">
+      <button id="btn-mark" class="btn-secondary">📌 メモ記録</button>
+      <button id="btn-copy" class="btn-success">📋 結果をコピー</button>
+      <button id="btn-download" class="btn-secondary">💾 txt保存</button>
+      <button id="btn-clear" class="btn-secondary">🗑 消去</button>
+      <span id="copy-msg" class="copy-msg"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>現在のリアルタイム状況</h2>
+    <div class="grid">
+      <div class="stat">
+        <div class="label">経過時間 (Date基準)</div>
+        <div class="val" id="st-elapsed">0.0s</div>
+      </div>
+      <div class="stat">
+        <div class="label">メイン最大ギャップ</div>
+        <div class="val" id="st-main-gap">0.0s</div>
+      </div>
+      <div class="stat">
+        <div class="label">Worker最大ギャップ</div>
+        <div class="val" id="st-worker-gap">0.0s</div>
+      </div>
+      <div class="stat">
+        <div class="label">hidden中のメインtick</div>
+        <div class="val" id="st-hidden-main">0回</div>
+      </div>
+      <div class="stat">
+        <div class="label">hidden中のWorker tick</div>
+        <div class="val" id="st-hidden-worker">0回</div>
+      </div>
+      <div class="stat">
+        <div class="label">freeze / resume 回数</div>
+        <div class="val" id="st-freeze">0 / 0</div>
+      </div>
+    </div>
+    <div class="row" style="margin-top: 10px; font-size: 12px;">
+      <span id="env-vis" class="badge b-ok">visibility: visible</span>
+      <span id="env-online" class="badge b-ok">online: true</span>
+      <span id="env-worker" class="badge b-ok">Worker: 確認中</span>
+      <span id="env-wl" class="badge b-stop">WakeLock API: 確認中</span>
+      <span id="env-fs" class="badge b-stop">全画面: OFF</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>hidden区間サマリー（蓋閉じ／別タブから戻るたびに行が追加されます）</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>テスト種別</th>
+            <th>開始時刻</th>
+            <th>Date経過</th>
+            <th>Perf経過</th>
+            <th>Date−Perf差</th>
+            <th>メインtick</th>
+            <th>Worker tick</th>
+            <th>メイン最大gap</th>
+            <th>Worker最大gap</th>
+            <th>freeze</th>
+            <th>offline</th>
+            <th>blur</th>
+          </tr>
+        </thead>
+        <tbody id="summary-body">
+          <tr><td colspan="13" style="color:#64748b;">まだデータがありません</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>詳細イベントログ（最新順）</h2>
+    <div id="log-box" class="log-box">読み込み完了</div>
+  </div>
+
+</div>
+
+<script>
+(() => {
+  const STORAGE_KEY = 'cb_focus_test_v1';
+
+  // 保存データの読み込み
+  let state = {
+    running: false,
+    testLabel: '蓋閉じ(約2分)',
+    runStartWall: null,
+    runStartPerf: null,
+    maxMainGapMs: 0,
+    maxWorkerGapMs: 0,
+    hiddenMainTicksTotal: 0,
+    hiddenWorkerTicksTotal: 0,
+    freezeCount: 0,
+    resumeCount: 0,
+    summaries: [],
+    logs: [],
+    workerStatus: 'init',
+    lastSavedWall: null,
+    lastSavedPerf: null
+  };
+
+  // 非永続ランタイム変数
+  let mainTimer = null;
+  let worker = null;
+  let lastMainWall = Date.now();
+  let lastMainPerf = performance.now();
+  let lastWorkerWall = Date.now();
+  let wakeLockObj = null;
+
+  // hidden区間の計測バッファ
+  let currentHidden = null;
+
+  // DOM
+  const el = (id) => document.getElementById(id);
+
+  function fmtTime(ms) {
+    const d = new Date(ms);
+    const pad = (n, l = 2) => String(n).padStart(l, '0');
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
+  }
+
+  function fmtSec(ms) {
+    return `${(ms / 1000).toFixed(2)}s`;
+  }
+
+  function saveState() {
+    state.lastSavedWall = Date.now();
+    state.lastSavedPerf = performance.now();
+    try {
+      // ログ膨張防止（最新400件まで）
+      if (state.logs.length > 400) state.logs = state.logs.slice(0, 400);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      // storage制限時は無視
+    }
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          state = Object.assign(state, parsed);
+        }
+      }
+    } catch (e) {}
+  }
+
+  function addLog(type, detail = '', highlight = false) {
+    const now = Date.now();
+    const entry = {
+      t: now,
+      ts: fmtTime(now),
+      type,
+      vis: document.visibilityState,
+      online: navigator.onLine,
+      detail,
+      highlight
+    };
+    state.logs.unshift(entry);
+    saveState();
+    renderLogs();
+  }
+
+  function startWorker() {
+    if (worker) return;
+    try {
+      const code = `
+        let timer = null;
+        self.onmessage = (e) => {
+          if (e.data === 'start') {
+            if (timer) clearInterval(timer);
+            timer = setInterval(() => self.postMessage({ t: Date.now() }), 1000);
+          } else if (e.data === 'stop') {
+            if (timer) clearInterval(timer);
+            timer = null;
+          }
+        };
+      `;
+      const blob = new Blob([code], { type: 'application/javascript' });
+      const url = URL.createObjectURL(blob);
+      worker = new Worker(url);
+      state.workerStatus = 'OK';
+      worker.onmessage = (e) => onWorkerTick(e.data.t);
+      worker.onerror = () => {
+        state.workerStatus = 'エラー(制限あり)';
+        updateEnvBadges();
+      };
+    } catch (err) {
+      state.workerStatus = '使用不可(' + err.name + ')';
+    }
+    updateEnvBadges();
+  }
+
+  function onMainTick() {
+    const nowWall = Date.now();
+    const nowPerf = performance.now();
+    const dWall = nowWall - lastMainWall;
+    const dPerf = nowPerf - lastMainPerf;
+    lastMainWall = nowWall;
+    lastMainPerf = nowPerf;
+
+    if (!state.running) {
+      updateStatsUI();
+      return;
+    }
+
+    if (dWall > state.maxMainGapMs) state.maxMainGapMs = dWall;
+
+    const isHidden = document.visibilityState === 'hidden' || currentHidden !== null;
+    if (isHidden) {
+      state.hiddenMainTicksTotal++;
+      if (currentHidden) {
+        currentHidden.mainTicks++;
+        if (dWall > currentHidden.maxMainGapMs) currentHidden.maxMainGapMs = dWall;
+        currentHidden.mainTickIntervals.push(Math.round(dWall));
+        if (currentHidden.mainTickIntervals.length > 60) {
+          currentHidden.mainTickIntervals.shift();
+        }
+      }
+    }
+
+    // 2.5秒以上のジャンプがあればログに残す（スリープ復帰・強いスロットリング検出）
+    if (dWall >= 2500) {
+      const diff = dWall - dPerf;
+      addLog(
+        'MAIN_GAP',
+        `Date進み=${fmtSec(dWall)}, Perf進み=${fmtSec(dPerf)}, 差=${fmtSec(diff)}`,
+        true
+      );
+    }
+
+    updateStatsUI();
+    saveState();
+  }
+
+  function onWorkerTick(workerNow) {
+    const nowWall = typeof workerNow === 'number' ? workerNow : Date.now();
+    const dWall = nowWall - lastWorkerWall;
+    lastWorkerWall = nowWall;
+
+    if (!state.running) return;
+
+    if (dWall > state.maxWorkerGapMs) state.maxWorkerGapMs = dWall;
+
+    const isHidden = document.visibilityState === 'hidden' || currentHidden !== null;
+    if (isHidden) {
+      state.hiddenWorkerTicksTotal++;
+      if (currentHidden) {
+        currentHidden.workerTicks++;
+        if (dWall > currentHidden.maxWorkerGapMs) currentHidden.maxWorkerGapMs = dWall;
+      }
+    }
+
+    if (dWall >= 2500) {
+      addLog('WORKER_GAP', `Worker間隔=${fmtSec(dWall)}`, true);
+    }
+    updateStatsUI();
+  }
+
+  function beginHiddenWindow(reason) {
+    if (!state.running || currentHidden) return;
+    currentHidden = {
+      label: state.testLabel,
+      startWall: Date.now(),
+      startPerf: performance.now(),
+      reason,
+      mainTicks: 0,
+      workerTicks: 0,
+      maxMainGapMs: 0,
+      maxWorkerGapMs: 0,
+      mainTickIntervals: [],
+      sawFreeze: false,
+      sawOffline: !navigator.onLine,
+      sawBlur: false
+    };
+  }
+
+  function finishHiddenWindow(reason) {
+    if (!currentHidden) return;
+    const endWall = Date.now();
+    const endPerf = performance.now();
+    const wallElapsed = endWall - currentHidden.startWall;
+    const perfElapsed = endPerf - currentHidden.startPerf;
+    const drift = wallElapsed - perfElapsed;
+
+    const summary = {
+      id: state.summaries.length + 1,
+      label: currentHidden.label,
+      startTs: fmtTime(currentHidden.startWall),
+      endTs: fmtTime(endWall),
+      reasonStart: currentHidden.reason,
+      reasonEnd: reason,
+      wallMs: wallElapsed,
+      perfMs: perfElapsed,
+      driftMs: drift,
+      mainTicks: currentHidden.mainTicks,
+      workerTicks: currentHidden.workerTicks,
+      maxMainGapMs: currentHidden.maxMainGapMs,
+      maxWorkerGapMs: currentHidden.maxWorkerGapMs,
+      sawFreeze: currentHidden.sawFreeze,
+      sawOffline: currentHidden.sawOffline,
+      sawBlur: currentHidden.sawBlur,
+      sampleIntervals: currentHidden.mainTickIntervals.slice(-15)
+    };
+    state.summaries.push(summary);
+    currentHidden = null;
+
+    addLog(
+      'HIDDEN_SUMMARY',
+      `[${summary.label}] Date=${fmtSec(wallElapsed)} / Perf=${fmtSec(perfElapsed)} / 差=${fmtSec(drift)} / MainTick=${summary.mainTicks} / WorkerTick=${summary.workerTicks} / MainMaxGap=${fmtSec(summary.maxMainGapMs)} / WorkerMaxGap=${fmtSec(summary.maxWorkerGapMs)} / freeze=${summary.sawFreeze} / offline=${summary.sawOffline}`,
+      true
+    );
+    saveState();
+    renderSummaries();
+    updateStatsUI();
+  }
+
+  function startTimers() {
+    lastMainWall = Date.now();
+    lastMainPerf = performance.now();
+    lastWorkerWall = Date.now();
+    if (mainTimer) clearInterval(mainTimer);
+    mainTimer = setInterval(onMainTick, 1000);
+    if (worker) worker.postMessage('start');
+  }
+
+  function stopTimers() {
+    if (mainTimer) {
+      clearInterval(mainTimer);
+      mainTimer = null;
+    }
+    if (worker) worker.postMessage('stop');
+  }
+
+  // UI更新
+  function updateEnvBadges() {
+    const vis = document.visibilityState;
+    const visEl = el('env-vis');
+    visEl.textContent = `visibility: ${vis}`;
+    visEl.className = 'badge ' + (vis === 'visible' ? 'b-ok' : 'b-warn');
+
+    const onEl = el('env-online');
+    onEl.textContent = `online: ${navigator.onLine}`;
+    onEl.className = 'badge ' + (navigator.onLine ? 'b-ok' : 'b-bad');
+
+    const wEl = el('env-worker');
+    wEl.textContent = `Worker: ${state.workerStatus}`;
+    wEl.className = 'badge ' + (state.workerStatus === 'OK' ? 'b-ok' : 'b-warn');
+
+    const wlSupported = 'wakeLock' in navigator;
+    const wlEl = el('env-wl');
+    wlEl.textContent = `WakeLock API: ${wlSupported ? '対応' : '非対応'}`;
+    wlEl.className = 'badge ' + (wlSupported ? 'b-ok' : 'b-stop');
+
+    const fsEl = el('env-fs');
+    const isFs = !!document.fullscreenElement;
+    fsEl.textContent = `全画面: ${isFs ? 'ON' : 'OFF'}`;
+    fsEl.className = 'badge ' + (isFs ? 'b-warn' : 'b-stop');
+  }
+
+  function updateStatsUI() {
+    el('run-badge').textContent = state.running ? `計測中: ${state.testLabel}` : '停止中';
+    el('run-badge').className = 'badge ' + (state.running ? 'b-run' : 'b-stop');
+    el('btn-start').disabled = state.running;
+    el('btn-stop').disabled = !state.running;
+    el('test-label').disabled = state.running;
+
+    const elapsed = state.running && state.runStartWall ? Date.now() - state.runStartWall : 0;
+    el('st-elapsed').textContent = fmtSec(elapsed);
+    el('st-main-gap').textContent = fmtSec(state.maxMainGapMs);
+    el('st-worker-gap').textContent = fmtSec(state.maxWorkerGapMs);
+    el('st-hidden-main').textContent = `${state.hiddenMainTicksTotal}回`;
+    el('st-hidden-worker').textContent = `${state.hiddenWorkerTicksTotal}回`;
+    el('st-freeze').textContent = `${state.freezeCount} / ${state.resumeCount}`;
+  }
+
+  function renderSummaries() {
+    const tb = el('summary-body');
+    if (state.summaries.length === 0) {
+      tb.innerHTML = '<tr><td colspan="13" style="color:#64748b;">まだデータがありません</td></tr>';
+      return;
+    }
+    tb.innerHTML = state.summaries.slice().reverse().map((s) => `
+      <tr class="highlight-row">
+        <td>${s.id}</td>
+        <td>${escapeHtml(s.label)}</td>
+        <td>${s.startTs}</td>
+        <td>${fmtSec(s.wallMs)}</td>
+        <td>${fmtSec(s.perfMs)}</td>
+        <td>${fmtSec(s.driftMs)}</td>
+        <td>${s.mainTicks}</td>
+        <td>${s.workerTicks}</td>
+        <td>${fmtSec(s.maxMainGapMs)}</td>
+        <td>${fmtSec(s.maxWorkerGapMs)}</td>
+        <td>${s.sawFreeze ? 'YES' : 'no'}</td>
+        <td>${s.sawOffline ? 'YES' : 'no'}</td>
+        <td>${s.sawBlur ? 'YES' : 'no'}</td>
+      </tr>
+    `).join('');
+  }
+
+  function renderLogs() {
+    const box = el('log-box');
+    if (state.logs.length === 0) {
+      box.textContent = 'ログはまだありません';
+      return;
+    }
+    box.textContent = state.logs.map((l) =>
+      `[${l.ts}] ${l.highlight ? '★ ' : ''}${l.type} (vis=${l.vis}, on=${l.online}) ${l.detail}`
+    ).join('\n');
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, (m) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+  }
+
+  function buildExportReport() {
+    const lines = [];
+    lines.push('=== Chromebook 蓋閉じ・別タブ検知テスト結果 ===');
+    lines.push(`出力日時: ${new Date().toLocaleString('ja-JP')}`);
+    lines.push(`UA: ${navigator.userAgent}`);
+    lines.push(`Worker状態: ${state.workerStatus}`);
+    lines.push(`WakeLock対応: ${'wakeLock' in navigator}`);
+    lines.push(`総freeze/resume回数: ${state.freezeCount} / ${state.resumeCount}`);
+    lines.push('');
+    lines.push('--- hidden区間サマリー ---');
+    if (state.summaries.length === 0) {
+      lines.push('(なし)');
+    } else {
+      state.summaries.forEach((s) => {
+        lines.push(
+          `#${s.id} [${s.label}] ${s.startTs}→${s.endTs} | Date=${fmtSec(s.wallMs)} Perf=${fmtSec(s.perfMs)} 差=${fmtSec(s.driftMs)} | MainTick=${s.mainTicks} WorkerTick=${s.workerTicks} | MainMaxGap=${fmtSec(s.maxMainGapMs)} WorkerMaxGap=${fmtSec(s.maxWorkerGapMs)} | freeze=${s.sawFreeze} offline=${s.sawOffline} blur=${s.sawBlur} | recentIntervals(ms)=[${s.sampleIntervals.join(',')}]`
+        );
+      });
+    }
+    lines.push('');
+    lines.push('--- 詳細イベントログ (最新順・最大150件) ---');
+    state.logs.slice(0, 150).forEach((l) => {
+      lines.push(`[${l.ts}] ${l.type} (vis=${l.vis}, on=${l.online}) ${l.detail}`);
+    });
+    return lines.join('\n');
+  }
+
+  // イベント登録
+  document.addEventListener('visibilitychange', () => {
+    const vis = document.visibilityState;
+    addLog('visibilitychange', `→ ${vis}`);
+    if (vis === 'hidden') {
+      beginHiddenWindow('visibilitychange:hidden');
+    } else if (vis === 'visible') {
+      finishHiddenWindow('visibilitychange:visible');
+    }
+    updateEnvBadges();
+  });
+
+  window.addEventListener('blur', () => {
+    if (currentHidden) currentHidden.sawBlur = true;
+    addLog('blur', 'ウィンドウが非アクティブ');
+  });
+
+  window.addEventListener('focus', () => {
+    addLog('focus', 'ウィンドウがアクティブ');
+  });
+
+  window.addEventListener('pagehide', (e) => {
+    addLog('pagehide', `persisted=${e.persisted}`);
+    if (state.running) beginHiddenWindow('pagehide');
+    saveState();
+  });
+
+  window.addEventListener('pageshow', (e) => {
+    addLog('pageshow', `persisted=${e.persisted}`);
+    if (e.persisted && currentHidden) finishHiddenWindow('pageshow:persisted');
+    updateEnvBadges();
+  });
+
+  document.addEventListener('freeze', () => {
+    state.freezeCount++;
+    if (currentHidden) currentHidden.sawFreeze = true;
+    addLog('freeze', 'Page Lifecycle: freeze 発生！', true);
+    updateStatsUI();
+  });
+
+  document.addEventListener('resume', () => {
+    state.resumeCount++;
+    addLog('resume', 'Page Lifecycle: resume 発生！', true);
+    updateStatsUI();
+  });
+
+  document.addEventListener('fullscreenchange', () => {
+    addLog('fullscreenchange', document.fullscreenElement ? '全画面ON' : '全画面OFF');
+    updateEnvBadges();
+  });
+
+  window.addEventListener('online', () => {
+    addLog('online', 'ネット再接続');
+    updateEnvBadges();
+  });
+
+  window.addEventListener('offline', () => {
+    if (currentHidden) currentHidden.sawOffline = true;
+    addLog('offline', 'ネット切断！', true);
+    updateEnvBadges();
+  });
+
+  // ボタン操作
+  el('btn-start').addEventListener('click', () => {
+    state.running = true;
+    state.testLabel = el('test-label').value;
+    state.runStartWall = Date.now();
+    state.runStartPerf = performance.now();
+    state.maxMainGapMs = 0;
+    state.maxWorkerGapMs = 0;
+    state.hiddenMainTicksTotal = 0;
+    state.hiddenWorkerTicksTotal = 0;
+    currentHidden = null;
+    startTimers();
+    addLog('TEST_START', `種別=${state.testLabel}`, true);
+    updateStatsUI();
+    saveState();
+  });
+
+  el('btn-stop').addEventListener('click', () => {
+    if (currentHidden) finishHiddenWindow('test_stop');
+    state.running = false;
+    stopTimers();
+    addLog('TEST_STOP', `種別=${state.testLabel}`, true);
+    updateStatsUI();
+    saveState();
+  });
+
+  el('btn-fs').addEventListener('click', async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch (e) {
+      addLog('fullscreen_error', e.message || String(e));
+    }
+  });
+
+  el('btn-wl').addEventListener('click', async () => {
+    if (!('wakeLock' in navigator)) {
+      alert('この環境では Wake Lock API が利用できません。');
+      return;
+    }
+    try {
+      if (!wakeLockObj) {
+        wakeLockObj = await navigator.wakeLock.request('screen');
+        el('btn-wl').textContent = '☀ WakeLock: ON';
+        addLog('wakelock', 'ON（画面消灯防止）');
+        wakeLockObj.addEventListener('release', () => {
+          wakeLockObj = null;
+          el('btn-wl').textContent = '☀ WakeLock: OFF';
+          addLog('wakelock', '解除されました');
+        });
+      } else {
+        await wakeLockObj.release();
+        wakeLockObj = null;
+        el('btn-wl').textContent = '☀ WakeLock: OFF';
+      }
+    } catch (e) {
+      addLog('wakelock_error', e.message || String(e));
+    }
+  });
+
+  el('btn-mark').addEventListener('click', () => {
+    const val = el('note-input').value.trim() || '(空メモ)';
+    addLog('NOTE', `[${el('test-label').value}] ${val}`, true);
+    el('note-input').value = '';
+  });
+
+  el('btn-copy').addEventListener('click', async () => {
+    const text = buildExportReport();
+    const msg = el('copy-msg');
+    try {
+      await navigator.clipboard.writeText(text);
+      msg.textContent = 'コピーしました！チャットに貼り付けてください';
+    } catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        msg.textContent = 'コピーしました！チャットに貼り付けてください';
+      } catch (e2) {
+        msg.textContent = 'コピー失敗：txt保存を使ってください';
+      }
+      document.body.removeChild(ta);
+    }
+    setTimeout(() => { msg.textContent = ''; }, 3500);
+  });
+
+  el('btn-download').addEventListener('click', () => {
+    const text = buildExportReport();
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `chromebook_test_${Date.now()}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(a.href);
+  });
+
+  el('btn-clear').addEventListener('click', () => {
+    if (!confirm('保存されているテストログとサマリーをすべて消去しますか？')) return;
+    stopTimers();
+    state.running = false;
+    state.summaries = [];
+    state.logs = [];
+    state.freezeCount = 0;
+    state.resumeCount = 0;
+    state.maxMainGapMs = 0;
+    state.maxWorkerGapMs = 0;
+    state.hiddenMainTicksTotal = 0;
+    state.hiddenWorkerTicksTotal = 0;
+    currentHidden = null;
+    localStorage.removeItem(STORAGE_KEY);
+    renderSummaries();
+    renderLogs();
+    updateStatsUI();
+    addLog('CLEARED', 'ログを初期化しました');
+  });
+
+  // 初期化
+  loadState();
+  startWorker();
+  renderSummaries();
+  renderLogs();
+  updateEnvBadges();
+  updateStatsUI();
+
+  if (state.running) {
+    // もしリロードやページ破棄から復帰した場合、前回保存時刻との差を記録
+    if (state.lastSavedWall) {
+      const gap = Date.now() - state.lastSavedWall;
+      addLog('RELOAD_AFTER_RUNNING', `前回保存から ${fmtSec(gap)} 経過して復帰`, true);
+    }
+    el('test-label').value = state.testLabel;
+    startTimers();
+  } else {
+    addLog('PAGE_LOAD', `初期化完了 / UA=${navigator.userAgent.slice(0, 80)}`);
+  }
+})();
+</script>
+</body>
+</html>
